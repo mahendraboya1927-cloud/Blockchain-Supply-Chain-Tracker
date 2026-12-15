@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Blockchain Supply Chain Tracker — Live Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E0F1A;
+    --panel:#161825;
+    --panel-2:#1C1F30;
+    --border:#2B2F45;
+    --text:#EDEFF7;
+    --muted:#8C90A8;
+    --bad:#EF4560;
+    --good:#3DD68C;
+    --accent:#7C6CF0;
+    --accent-2:#4CC9F0;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:'IBM Plex Sans', sans-serif; padding:28px 32px 60px; }
+  h1,h2,h3{font-family:'Sora', sans-serif; margin:0;}
+  .header{display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:18px; flex-wrap:wrap; gap:12px;}
+  .header .title{font-size:25px; font-weight:800; letter-spacing:-0.02em;}
+  .header .subtitle{color:var(--muted); font-size:13px; margin-top:4px;}
+  .status-badge{ display:inline-flex; align-items:center; gap:7px; font-family:'IBM Plex Mono', monospace; font-size:12px; padding:7px 14px; border-radius:20px; letter-spacing:0.03em; transition:all .2s;}
+  .status-badge.valid{ background:rgba(61,214,140,0.12); border:1px solid rgba(61,214,140,0.4); color:var(--good); }
+  .status-badge.invalid{ background:rgba(239,69,96,0.12); border:1px solid rgba(239,69,96,0.4); color:var(--bad); animation:shake 0.4s; }
+  .dot{width:7px; height:7px; border-radius:50%; background:currentColor; animation:pulse 1.5s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+
+  .intro{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:20px; font-size:13px; color:var(--muted); line-height:1.6;}
+  .intro b{color:var(--accent-2);}
+
+  .toolbar{display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; align-items:center;}
+  .btn{ background:var(--panel-2); border:1px solid var(--border); color:var(--text); padding:9px 16px; border-radius:8px; font-size:12.5px; cursor:pointer; font-family:'IBM Plex Sans'; transition:all .15s;}
+  .btn:hover{border-color:var(--accent-2); color:var(--accent-2);}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:white;}
+  .btn.primary:hover{opacity:0.85; color:white;}
+  .btn.danger{border-color:rgba(239,69,96,0.4); color:var(--bad);}
+  .btn.danger:hover{background:rgba(239,69,96,0.1);}
+
+  .chain-scroll{ overflow-x:auto; padding-bottom:14px; margin-bottom:20px; }
+  .chain{ display:flex; gap:0; align-items:stretch; min-width:max-content; padding:6px 2px; }
+  .block-wrap{ display:flex; align-items:center; }
+  .link{ width:26px; height:2px; background:var(--border); position:relative; flex-shrink:0; }
+  .link.broken{ background:repeating-linear-gradient(90deg, var(--bad) 0 4px, transparent 4px 8px); }
+  .link::after{ content:'›'; position:absolute; right:-8px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:16px; }
+  .block{
+    width:190px; background:var(--panel); border:1.5px solid var(--border); border-radius:10px;
+    padding:12px 13px; cursor:pointer; transition:all .15s; flex-shrink:0;
+  }
+  .block:hover{ border-color:var(--accent-2); transform:translateY(-2px); }
+  .block.invalid{ border-color:var(--bad); background:rgba(239,69,96,0.06); }
+  .block.selected{ border-color:var(--accent); box-shadow:0 0 0 2px rgba(124,108,240,0.3); }
+  .block .idx{ font-family:'IBM Plex Mono'; font-size:10px; color:var(--muted); margin-bottom:4px;}
+  .block .event{ font-size:12.5px; font-weight:600; margin-bottom:6px; color:var(--text);}
+  .block .meta{ font-size:10.5px; color:var(--muted); line-height:1.5; }
+  .block .hashrow{ font-family:'IBM Plex Mono'; font-size:9px; color:var(--accent-2); margin-top:7px; word-break:break-all; opacity:0.8;}
+  .block.invalid .hashrow{color:var(--bad);}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .panel{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .panel h3{font-size:14px; font-weight:600; margin-bottom:12px;}
+  .field{margin-bottom:10px;}
+  .field label{display:block; font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:5px;}
+  .field input{ width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:7px; padding:8px 10px; font-size:13px; font-family:'IBM Plex Sans';}
+  .field input:focus{outline:none; border-color:var(--accent);}
+  .hint{font-size:11.5px; color:var(--muted); margin-top:8px; line-height:1.5;}
+
+  .trail{font-size:12.5px;}
+  .trail-item{ display:flex; gap:10px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,0.04); }
+  .trail-item .tdot{width:8px; height:8px; border-radius:50%; background:var(--accent-2); margin-top:4px; flex-shrink:0;}
+  .trail-item b{display:block; font-size:12.5px;}
+  .trail-item span{color:var(--muted); font-size:11px;}
+  select{ background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:7px 10px; font-family:'IBM Plex Sans'; font-size:13px; width:100%; margin-bottom:12px;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">⛓ Blockchain Supply Chain Tracker</div>
+    <div class="subtitle">Live chain · click any block to inspect · edit data to see tamper detection in action</div>
+  </div>
+  <div class="status-badge valid" id="statusBadge"><span class="dot"></span> <span id="statusText">CHAIN VALID</span></div>
+</div>
+
+<div class="intro">
+  Each block below is cryptographically linked to the one before it via a <b>SHA-256 hash</b> —
+  real hashing, computed live in your browser (not simulated). Every block also required a small
+  <b>proof-of-work</b> (its hash must start with two zeros) before it was accepted, just like a real
+  blockchain. Click <b>"Tamper With a Block"</b> below to edit a past record and watch every block
+  after it turn red — that's the whole point of using a blockchain for supply chain tracking:
+  silent edits to history become mathematically impossible to hide.
+</div>
+
+<div class="toolbar">
+  <button class="btn primary" onclick="rebuildChain()">↻ Rebuild Clean Chain</button>
+  <button class="btn danger" id="tamperBtn" onclick="openTamperPanel()">✎ Tamper With a Block</button>
+  <span class="hint" id="miningStatus" style="margin-left:8px;"></span>
+</div>
+
+<div class="chain-scroll">
+  <div class="chain" id="chainContainer"></div>
+</div>
+
+<div class="grid2">
+  <div class="panel" id="tamperPanel" style="display:none;">
+    <h3>✎ Edit Block Data (simulates a database tamper)</h3>
+    <div class="field">
+      <label>Selected Block</label>
+      <select id="blockSelect" onchange="loadBlockIntoEditor()"></select>
+    </div>
+    <div class="field"><label>Event</label><input id="editEvent"></div>
+    <div class="field"><label>Location</label><input id="editLocation"></div>
+    <div class="field"><label>Custodian</label><input id="editCustodian"></div>
+    <button class="btn danger" onclick="applyTamper()">Apply Edit (do NOT re-mine)</button>
+    <div class="hint">Notice there's no "re-mine" step here — that's exactly what a real attacker
+      editing a database row would do. Because the hash isn't recomputed and re-linked honestly,
+      validation will catch it instantly.</div>
+  </div>
+
+  <div class="panel">
+    <h3>📦 Product Audit Trail</h3>
+    <select id="productSelect" onchange="renderTrail()"></select>
+    <div class="trail" id="trailContainer"></div>
+  </div>
+</div>
+
+<script>
+const EVENTS = [
+  {product_id:"PROD-1001", product_name:"Organic Basmati Rice (25kg)", event:"MANUFACTURED", location:"Factory - Hyderabad", custodian:"AgroMills Ltd"},
+  {product_id:"PROD-1002", product_name:"Cold-Chain Vaccine Batch #A44", event:"MANUFACTURED", location:"Factory - Pune", custodian:"BioPharma Inc"},
+  {product_id:"PROD-1001", product_name:"Organic Basmati Rice (25kg)", event:"SHIPPED", location:"Hyderabad -> Chennai", custodian:"Metro Carriers"},
+  {product_id:"PROD-1003", product_name:"Electronics Component Batch #EC9", event:"MANUFACTURED", location:"Factory - Bengaluru", custodian:"TechParts Co"},
+  {product_id:"PROD-1002", product_name:"Cold-Chain Vaccine Batch #A44", event:"SHIPPED", location:"Pune -> Mumbai", custodian:"ColdLine Logistics"},
+  {product_id:"PROD-1001", product_name:"Organic Basmati Rice (25kg)", event:"WAREHOUSE_RECEIVED", location:"Chennai Distribution Center", custodian:"Metro Carriers"},
+  {product_id:"PROD-1003", product_name:"Electronics Component Batch #EC9", event:"SHIPPED", location:"Bengaluru -> Delhi", custodian:"Apex Logistics"},
+  {product_id:"PROD-1002", product_name:"Cold-Chain Vaccine Batch #A44", event:"QUALITY_INSPECTION", location:"Mumbai Cold Storage", custodian:"BioPharma QA Team"},
+  {product_id:"PROD-1001", product_name:"Organic Basmati Rice (25kg)", event:"RETAIL_DELIVERED", location:"Retail Store - Chennai", custodian:"FreshMart"},
+  {product_id:"PROD-1003", product_name:"Electronics Component Batch #EC9", event:"RETAIL_DELIVERED", location:"Warehouse - Delhi", custodian:"TechParts Distribution"},
+  {product_id:"PROD-1002", product_name:"Cold-Chain Vaccine Batch #A44", event:"RETAIL_DELIVERED", location:"Hospital - Mumbai", custodian:"City General Hospital"},
+];
+
+const DIFFICULTY = 2; // leading zeros required (kept low so mining is instant in-browser)
+let chain = [];
+
+async function sha256(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+function blockString(b){
+  return JSON.stringify({index:b.index, timestamp:b.timestamp, data:b.data, previous_hash:b.previous_hash, nonce:b.nonce});
+}
+
+async function mineBlock(block){
+  let hash = await sha256(blockString(block));
+  while(!hash.startsWith('0'.repeat(DIFFICULTY))){
+    block.nonce++;
+    hash = await sha256(blockString(block));
+  }
+  block.hash = hash;
+  return block;
+}
+
+async function rebuildChain(){
+  document.getElementById('miningStatus').textContent = 'Mining chain...';
+  chain = [];
+  let genesis = {index:0, timestamp:1000000, data:{event:'GENESIS_BLOCK', note:'Chain initialized'}, previous_hash:'0', nonce:0};
+  genesis = await mineBlock(genesis);
+  chain.push(genesis);
+
+  for(let i=0;i<EVENTS.length;i++){
+    let block = {index:i+1, timestamp:1000000+ (i+1)*1000, data:EVENTS[i], previous_hash:chain[chain.length-1].hash, nonce:0};
+    block = await mineBlock(block);
+    chain.push(block);
+  }
+  document.getElementById('miningStatus').textContent = `Mined ${chain.length} blocks (difficulty=${DIFFICULTY}).`;
+  document.getElementById('tamperPanel').style.display = 'none';
+  populateSelectors();
+  await validateAndRender();
+}
+
+async function validateAndRender(){
+  // recompute validity per block
+  let firstBreak = -1;
+  for(let i=1;i<chain.length;i++){
+    const recomputed = await sha256(blockString(chain[i]));
+    const dataOk = recomputed === chain[i].hash;
+    const linkOk = chain[i].previous_hash === chain[i-1].hash;
+    chain[i]._valid = dataOk && linkOk;
+    if(!chain[i]._valid && firstBreak === -1) firstBreak = i;
+  }
+  chain[0]._valid = true;
+
+  const badge = document.getElementById('statusBadge');
+  const text = document.getElementById('statusText');
+  if(firstBreak === -1){
+    badge.className = 'status-badge valid';
+    text.textContent = 'CHAIN VALID';
+  } else {
+    badge.className = 'status-badge invalid';
+    text.textContent = `TAMPERING DETECTED AT BLOCK #${firstBreak}`;
+  }
+  renderChain(firstBreak);
+}
+
+function renderChain(firstBreak){
+  const container = document.getElementById('chainContainer');
+  container.innerHTML = '';
+  chain.forEach((b, i)=>{
+    if(i>0){
+      const link = document.createElement('div');
+      link.className = 'link' + (firstBreak!==-1 && i>=firstBreak ? ' broken':'');
+      container.appendChild(link);
+    }
+    const el = document.createElement('div');
+    el.className = 'block' + (b._valid===false ? ' invalid':'');
+    el.onclick = ()=>selectBlockForTamper(i);
+    const d = b.data;
+    el.innerHTML = `
+      <div class="idx">BLOCK #${b.index}${i===0?' (GENESIS)':''}</div>
+      <div class="event">${d.event || d.note || '—'}</div>
+      <div class="meta">${d.product_id ? d.product_id+' · ':''}${d.location||''}</div>
+      <div class="meta">${d.custodian?('👤 '+d.custodian):''}</div>
+      <div class="hashrow">${b.hash.slice(0,20)}...</div>
+    `;
+    container.appendChild(el);
+  });
+}
+
+function populateSelectors(){
+  const bSel = document.getElementById('blockSelect');
+  bSel.innerHTML = chain.map((b,i)=> i===0? '' : `<option value="${i}">Block #${b.index} — ${b.data.event} (${b.data.product_id})</option>`).join('');
+
+  const products = [...new Set(EVENTS.map(e=>e.product_id))];
+  const pSel = document.getElementById('productSelect');
+  pSel.innerHTML = products.map(p=>`<option value="${p}">${p}</option>`).join('');
+  renderTrail();
+}
+
+function renderTrail(){
+  const pid = document.getElementById('productSelect').value;
+  const items = chain.filter(b=>b.data && b.data.product_id===pid);
+  const container = document.getElementById('trailContainer');
+  container.innerHTML = items.map(b=>`
+    <div class="trail-item">
+      <div class="tdot"></div>
+      <div>
+        <b>${b.data.event} ${b._valid===false?'⚠️':''}</b>
+        <span>${b.data.location} · ${b.data.custodian} · Block #${b.index}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openTamperPanel(){
+  document.getElementById('tamperPanel').style.display = 'block';
+  document.getElementById('tamperPanel').scrollIntoView({behavior:'smooth', block:'nearest'});
+  if(document.getElementById('blockSelect').value) loadBlockIntoEditor();
+}
+function selectBlockForTamper(i){
+  if(i===0) return;
+  openTamperPanel();
+  document.getElementById('blockSelect').value = i;
+  loadBlockIntoEditor();
+}
+function loadBlockIntoEditor(){
+  const i = parseInt(document.getElementById('blockSelect').value);
+  const b = chain[i];
+  document.getElementById('editEvent').value = b.data.event || '';
+  document.getElementById('editLocation').value = b.data.location || '';
+  document.getElementById('editCustodian').value = b.data.custodian || '';
+}
+async function applyTamper(){
+  const i = parseInt(document.getElementById('blockSelect').value);
+  chain[i].data = Object.assign({}, chain[i].data, {
+    event: document.getElementById('editEvent').value,
+    location: document.getElementById('editLocation').value,
+    custodian: document.getElementById('editCustodian').value,
+  });
+  // deliberately NOT re-mining -> hash stays stale -> validation will fail
+  await validateAndRender();
+}
+
+rebuildChain();
+</script>
+</body>
+</html>

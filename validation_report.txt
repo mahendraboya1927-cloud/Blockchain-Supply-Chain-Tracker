@@ -1,0 +1,14 @@
+BLOCKCHAIN SUPPLY CHAIN TRACKER — VALIDATION REPORT
+=======================================================
+
+Total blocks: 12
+Proof-of-work difficulty: 3 leading zeros
+
+Product audit trail — PROD-1001 (Organic Basmati Rice):
+  Block #1 | MANUFACTURED         | Factory - Hyderabad
+  Block #3 | SHIPPED              | Hyderabad -> Chennai
+  Block #6 | WAREHOUSE_RECEIVED   | Chennai Distribution Center
+  Block #9 | RETAIL_DELIVERED     | Retail Store - Chennai
+
+Tamper test result: chain INVALID starting at Block #5
+Conclusion: the blockchain structure successfully detected unauthorized modification of historical supply chain data.
